@@ -42,9 +42,15 @@ Para encerrar, execute `docker compose down`. O volume `postgres-dados` continua
 
 ## Rodar o JAR diretamente, fora da IDE
 
-Use um PostgreSQL existente ou inicie somente o serviço do banco com `docker compose up -d --wait db`. Caso a API em container já esteja usando a porta, pare apenas esse serviço com `docker compose stop api`.
+Use um PostgreSQL existente ou inicie apenas o banco pelo Docker Compose. Se for usar o Compose, configure `DB_PASSWORD` no terminal ou no arquivo `.env` **antes de iniciar o banco**. Se ainda não tiver um `.env`, copie `.env.example` para `.env` e preencha a senha.
 
-No PowerShell, configure o usuário e a senha usados no PostgreSQL. Substitua o valor de exemplo pela mesma senha escolhida no `.env`.
+```sh
+docker compose up -d --wait db
+```
+
+Caso a API em container já esteja usando a porta, pare apenas esse serviço com `docker compose stop api`.
+
+Para executar o JAR no PowerShell, configure o endereço, o usuário e a senha do PostgreSQL. Se iniciou o banco pelo Compose, use as mesmas credenciais que configurou naquele passo.
 
 ```powershell
 $env:DB_URL = 'jdbc:postgresql://localhost:5432/catalogo_jogos'
