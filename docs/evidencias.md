@@ -1,0 +1,51 @@
+# Evidências de execução
+
+Validação realizada em 8 de dezembro de 2026 em Windows, com Java 21.0.13.1, Maven 3.9.16, Spring Boot 4.0.10, Docker Engine 29.5.2, Docker Compose 5.1.4 e PostgreSQL 17.12. As saídas abaixo foram abreviadas para destacar os resultados. Os comandos para reprodução estão no [README](../README.md).
+
+## Build e testes automatizados
+
+O Maven compilou a aplicação, executou 14 testes e gerou `target/catalogo-jogos.jar`.
+
+```text
+JogoControllerTest: Tests run: 6, Failures: 0, Errors: 0, Skipped: 0
+JogoServiceTest: Tests run: 8, Failures: 0, Errors: 0, Skipped: 0
+Tests run: 14, Failures: 0, Errors: 0, Skipped: 0
+BUILD SUCCESS
+```
+
+Os oito testes de Service cobrem cinco operações bem-sucedidas e três erros com IDs inexistentes. Os seis testes de Controller verificam criação, listagem, ausência de registro, exclusão e duas formas de entrada inválida. O Java 21 exibiu o aviso de carregamento dinâmico do agente do Mockito e todos os testes foram executados com sucesso.
+
+## JAR fora da IDE e Docker Compose
+
+O PostgreSQL foi iniciado com `docker compose up -d --wait db`. Em seguida, `java -jar target/catalogo-jogos.jar` iniciou a API no Windows, conectou ao PostgreSQL e aceitou o cadastro do jogo. A validação usou portas locais alternativas (`18082` para o JAR, `18081` para a API em container e `15476` para o PostgreSQL no host).
+
+```text
+JAR no Windows: GET /actuator/health -> HTTP 200 {"groups":["liveness","readiness"],"status":"UP"}
+JAR no Windows: POST /jogos -> HTTP 201, Location: /jogos/1
+```
+
+Após `docker compose up -d --build --wait`, o Compose mostrou a API em execução e o banco saudável. A API em container consultou o registro criado pelo JAR, confirmou a atualização e rejeitou entradas inválidas.
+
+```text
+api   Up            127.0.0.1:18081->8080/tcp
+db    Up (healthy)  127.0.0.1:15476->5432/tcp
+
+GET /actuator/health -> HTTP 200 {"groups":["liveness","readiness"],"status":"UP"}
+GET /jogos           -> HTTP 200
+GET /jogos/1         -> HTTP 200
+PUT /jogos/1         -> HTTP 200
+POST /jogos          -> HTTP 400 (campo inválido)
+POST /jogos          -> HTTP 400 (JSON malformado)
+```
+
+## Persistência e logs
+
+Os containers foram removidos com `docker compose down` e recriados com `docker compose up -d --wait`, preservando o volume do PostgreSQL. A busca continuou retornando o jogo com a plataforma `Switch` aplicada antes da recriação. A exclusão retornou `204`, e a busca seguinte retornou `404`.
+
+```text
+GET /jogos/1    -> HTTP 200 após recriar os containers, com plataforma Switch
+DELETE /jogos/1 -> HTTP 204
+GET /jogos/1    -> HTTP 404
+```
+
+Os logs coletados incluíram `Jogo cadastrado. id=1` e `Jogo excluído. id=1`. A busca pelos valores usados como senha temporária e como marcador no corpo inválido não encontrou correspondências nos logs verificados. Os containers e o volume criados exclusivamente para a validação foram descartados ao final.
